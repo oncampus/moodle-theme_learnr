@@ -504,27 +504,6 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
 
     }
     
-    // Use default image on both dashboard/mycourses and in course pages.
-    public function get_generated_image_for_id($id) {
-
-        $imgurl = theme_boost_union_get_global_course_header_image_url();
-        $hasheaderbg = get_config('theme_boost_union', 'courseheaderenabled')
-        == THEME_BOOST_UNION_SETTING_SELECT_YES;
-
-        if (isset($imgurl) && $hasheaderbg) {
-            return $imgurl->out(false);
-        } elseif ($hasheaderbg) {
-            // Usefallback image for mycourse regardless.
-            return $this->page->theme->image_url('noimg', 'theme')->out();
-        } else {
-            $color = $this->get_generated_color_for_id($id);
-            $pattern = new \core_geopattern();
-            $pattern->setColor($color);
-            $pattern->patternbyid($id);
-            return $pattern->datauri();
-        }
-    }
-
     protected function render_courseactivities_menu(custom_menu $menu) {
         global $CFG;
         $content = '';
