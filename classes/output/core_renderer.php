@@ -33,7 +33,6 @@ use custom_menu;
 use help_icon; // Added for help button feature
 use pix_icon;  // Added for help button feature
 use stdClass;
-use theme_config;
 //End DBN Update
 
 /**
@@ -190,30 +189,31 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         //End DBN Update
 
         // Add the course header image for rendering.
-        if ($this->page->pagelayout == 'course' && (get_config('theme_boost_union', 'courseheaderimageenabled')
-                        == THEME_BOOST_UNION_SETTING_SELECT_YES)) {
-            // If course header images are activated, we get the course header image url
-            // (which might be the fallback image depending on the course settings and theme settings).
+        // The settings come from the enhanced course header of Boost Union, including its per-course overrides.
+        if (
+            $this->page->pagelayout == 'course' &&
+                \theme_boost_union\coursesettings::get_config_with_course_override('courseheaderenabled')
+                    == THEME_BOOST_UNION_SETTING_SELECT_YES
+        ) {
+            // The image source setting of Boost Union decides which image is used (course image, dedicated
+            // course header image and/or global image). Without an image, the template shows the standard header.
             $header->courseheaderimageurl = theme_learnr_get_course_header_image_url();
             // Additionally, get the course header image height.
-            $header->courseheaderimageheight = get_config('theme_boost_union', 'courseheaderimageheight');
+            $header->courseheaderimageheight =
+                \theme_boost_union\coursesettings::get_config_with_course_override('courseheaderheight');
             // Additionally, get the course header image position.
-            $header->courseheaderimageposition = get_config('theme_boost_union', 'courseheaderimageposition');
+            $header->courseheaderimageposition =
+                \theme_boost_union\coursesettings::get_config_with_course_override('courseheaderimageposition');
             // Additionally, get the template context attributes for the course header image layout.
-            $courseheaderimagelayout = get_config('theme_boost_union', 'courseheaderimagelayout');
-            switch($courseheaderimagelayout) {
-                case THEME_BOOST_UNION_SETTING_COURSEIMAGELAYOUT_HEADINGABOVE:
-                    $header->courseheaderimagelayoutheadingabove = true;
-                    $header->courseheaderimagelayoutstackedclass = '';
-                    break;
-                case THEME_BOOST_UNION_SETTING_COURSEIMAGELAYOUT_STACKEDDARK:
-                    $header->courseheaderimagelayoutheadingabove = false;
-                    $header->courseheaderimagelayoutstackedclass = 'dark';
-                    break;
-                case THEME_BOOST_UNION_SETTING_COURSEIMAGELAYOUT_STACKEDLIGHT:
-                    $header->courseheaderimagelayoutheadingabove = false;
-                    $header->courseheaderimagelayoutstackedclass = 'light';
-                    break;
+            $courseheaderlayout = \theme_boost_union\coursesettings::get_config_with_course_override('courseheaderlayout');
+            if ($courseheaderlayout == THEME_BOOST_UNION_SETTING_COURSEHEADERLAYOUT_STACKED) {
+                $header->courseheaderimagelayoutheadingabove = false;
+                $header->courseheaderimagelayoutstackedclass = theme_learnr_get_course_header_stacked_class(
+                    \theme_boost_union\coursesettings::get_config_with_course_override('courseheadertextonimagestyle')
+                );
+            } else {
+                $header->courseheaderimagelayoutheadingabove = true;
+                $header->courseheaderimagelayoutstackedclass = '';
             }
         }
 
@@ -507,14 +507,12 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
     // Use default image on both dashboard/mycourses and in course pages.
     public function get_generated_image_for_id($id) {
 
-        $parenttheme = theme_config::load('boost_union'); 
-
-        $imgurl = $parenttheme->setting_file_url('courseheaderimagefallback', 'courseheaderimagefallback');
-        $hasheaderbg = get_config('theme_boost_union', 'courseheaderimageenabled')
+        $imgurl = theme_boost_union_get_global_course_header_image_url();
+        $hasheaderbg = get_config('theme_boost_union', 'courseheaderenabled')
         == THEME_BOOST_UNION_SETTING_SELECT_YES;
-        
-        if (isset($imgurl) && $hasheaderbg)  {
-            return $imgurl;
+
+        if (isset($imgurl) && $hasheaderbg) {
+            return $imgurl->out(false);
         } elseif ($hasheaderbg) {
             // Usefallback image for mycourse regardless.
             return $this->page->theme->image_url('noimg', 'theme')->out();
@@ -600,6 +598,7 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         ));
 
         // Build links.
+        $hasbulkenrol = get_string_manager()->string_exists('pluginname', 'local_bulkenrol');
         $dashlinks = [
             'manageuserstitle' => get_string('manageuserstitle', 'theme_learnr'),
             'gradebooktitle' => get_string('gradebooktitle', 'theme_learnr'),
@@ -612,8 +611,9 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
                 // User Links.
                 // Bulkenrol.
                 array(
-                    'hasuserlinks' => get_string_manager()->string_exists('pluginname', 'local_bulkenrol') ? true : false,
-                    'title' => get_string('pluginname', 'local_bulkenrol'),
+                    'hasuserlinks' => $hasbulkenrol,
+                    // Only fetch the string if local_bulkenrol is installed, otherwise get_string() emits a debugging notice.
+                    'title' => $hasbulkenrol ? get_string('pluginname', 'local_bulkenrol') : '',
                     'url' => new moodle_url('/local/bulkenrol/index.php', array(
                         'id' => $PAGE->course->id
                     ))
